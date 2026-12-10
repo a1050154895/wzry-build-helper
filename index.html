@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="出装助手">
+<title>王者出装助手</title>
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{
+  --bg:#0e1116; --panel:#171c24; --panel2:#1e252f; --line:#2a323e;
+  --txt:#e8edf4; --dim:#8b97a8; --gold:#e8b339; --red:#e05a4f; --blue:#4a9eff; --green:#3fb96a;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+  font-size:15px; line-height:1.5;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  overscroll-behavior:none;
+}
+.wrap{max-width:520px;margin:0 auto;padding:0 14px 120px}
+
+/* 顶栏 */
+header{padding:14px 14px 10px;text-align:center;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(14,17,22,.94);backdrop-filter:blur(12px);z-index:50}
+header h1{font-size:18px;font-weight:700;letter-spacing:.5px}
+header h1 span{color:var(--gold)}
+header .sub{font-size:11px;color:var(--dim);margin-top:2px}
+
+/* 区块 */
+section{margin-top:18px}
+.sec-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sec-h b{font-size:14px;font-weight:600}
+.sec-h .n{width:18px;height:18px;border-radius:50%;background:var(--panel2);color:var(--dim);font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.sec-h small{font-size:11px;color:var(--dim);margin-left:auto}
+.sec-h .mini{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:7px;font-size:11px;padding:4px 9px;font-family:inherit;cursor:pointer;margin-left:8px}
+.sec-h .mini:active{transform:scale(.95)}
+.pastebox{width:100%;min-height:110px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--txt);font-size:15px;font-family:inherit;padding:12px;outline:none;resize:none;line-height:1.6}
+.pastebox::placeholder{color:var(--dim)}
+.pastefoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:8px}
+.presetlist{display:flex;flex-direction:column;gap:8px}
+.presetitem{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 12px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.presetitem:active{transform:scale(.99)}
+.presetitem .pn{flex:1;min-width:0}
+.presetitem .pn b{display:block;font-size:14px;font-weight:600}
+.presetitem .pn span{display:block;font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.presetitem .del{background:none;border:none;color:var(--dim);font-size:16px;padding:6px;cursor:pointer;font-family:inherit}
+
+/* 槽位 */
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.slot{
+  aspect-ratio:1/1.25;border-radius:10px;border:1px dashed var(--line);
+  background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:11px;color:var(--dim);cursor:pointer;position:relative;overflow:hidden;text-align:center;padding:2px;
+  transition:.15s;
+}
+.slot:active{transform:scale(.95)}
+.slot.filled{border-style:solid;border-color:var(--line);background:var(--panel2);color:var(--txt);font-size:12px;font-weight:600}
+.slot.enemy.filled{border-color:rgba(224,90,79,.45);background:linear-gradient(180deg,rgba(224,90,79,.14),rgba(224,90,79,.04))}
+.slot.ally.filled{border-color:rgba(74,158,255,.45);background:linear-gradient(180deg,rgba(74,158,255,.14),rgba(74,158,255,.04))}
+.slot .x{position:absolute;top:2px;right:4px;font-size:13px;color:var(--dim);font-weight:400}
+.slot.me{border-color:var(--gold)!important;box-shadow:0 0 0 2px rgba(232,179,57,.25) inset}
+.slot .star{position:absolute;top:2px;left:4px;font-size:10px;color:var(--gold)}
+
+/* 底部按钮 */
+.footer{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#0e1116 28%);z-index:60}
+.footer .inner{max-width:520px;margin:0 auto}
+.btn{
+  width:100%;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;
+  color:#1a1206;background:linear-gradient(180deg,#f0c14b,#d9a01f);cursor:pointer;
+  font-family:inherit;letter-spacing:.5px;
+}
+.btn:active{transform:scale(.985);filter:brightness(.94)}
+.btn:disabled{background:var(--panel2);color:var(--dim);cursor:default;transform:none}
+.btn2{
+  border:1px solid var(--line);background:var(--panel);color:var(--txt);
+  border-radius:10px;padding:11px 14px;font-size:14px;font-family:inherit;cursor:pointer;font-weight:600;
+}
+.btn2:active{transform:scale(.97)}
+.btn2.pri{background:linear-gradient(180deg,#2c3a4e,#22303f);border-color:#3a4b62}
+
+/* 选择面板 */
+.sheet{
+  position:fixed;inset:0;background:var(--bg);z-index:200;display:none;flex-direction:column;
+  padding:env(safe-area-inset-top) 0 0;
+}
+.sheet.on{display:flex}
+.sheet-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.sheet-h input{
+  flex:1;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  padding:10px 12px;color:var(--txt);font-size:15px;font-family:inherit;outline:none;
+}
+.sheet-h input::placeholder{color:var(--dim)}
+.sheet-h .close{background:none;border:none;color:var(--dim);font-size:15px;padding:8px;cursor:pointer;font-family:inherit}
+.roles{display:flex;gap:6px;padding:10px 14px;overflow-x:auto;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}
+.roles::-webkit-scrollbar{display:none}
+.roles button{
+  flex-shrink:0;border:1px solid var(--line);background:var(--panel);color:var(--dim);
+  border-radius:20px;padding:6px 12px;font-size:12px;font-family:inherit;cursor:pointer;
+}
+.roles button.on{background:var(--gold);color:#1a1206;border-color:var(--gold);font-weight:700}
+.herobox{flex:1;overflow-y:auto;padding:10px 14px;-webkit-overflow-scrolling:touch}
+.hgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.hgrid button{
+  border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:9px;
+  padding:9px 2px;font-size:12px;font-family:inherit;cursor:pointer;position:relative;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.hgrid button:active{transform:scale(.94)}
+.hgrid button.used{opacity:.32}
+.hgrid button .r{display:block;font-size:9px;color:var(--dim);margin-top:1px}
+
+/* 结果 */
+.result{position:fixed;inset:0;background:var(--bg);z-index:150;display:none;flex-direction:column}
+.result.on{display:flex}
+.res-h{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.res-h .t{font-size:15px;font-weight:700;flex:1}
+.res-h .t small{display:block;font-size:11px;color:var(--dim);font-weight:400;margin-top:1px}
+.res-h .close{background:none;border:none;color:var(--dim);font-size:14px;padding:8px;font-family:inherit;cursor:pointer}
+.res-body{flex:1;overflow-y:auto;padding:14px 14px 100px;-webkit-overflow-scrolling:touch}
+.res-foot{padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg);display:flex;gap:8px}
+.res-foot .btn2{flex:1;text-align:center}
+
+.vs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.vs .tag{font-size:11px;padding:4px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
+
+.items{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.item{
+  display:flex;align-items:center;gap:11px;background:var(--panel);border:1px solid var(--line);
+  border-radius:11px;padding:11px 12px;
+}
+.item .ic{
+  width:38px;height:38px;border-radius:9px;flex-shrink:0;
+  background:linear-gradient(145deg,#2d3746,#1d2530);border:1px solid #3a4658;
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-weight:700;color:var(--gold);
+}
+.item .txt{flex:1;min-width:0}
+.item .nm{display:block;font-size:14px;font-weight:600;line-height:1.35}
+.item .why{display:block;font-size:11px;color:var(--dim);margin-top:3px;line-height:1.5}
+.item .idx{font-size:10px;color:var(--dim);width:16px;text-align:center;flex-shrink:0}
+
+.block{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:10px}
+.block h3{font-size:12px;color:var(--gold);margin-bottom:7px;font-weight:600}
+.block p,.block li{font-size:13px;color:#cfd8e4;line-height:1.65}
+.block ul{padding-left:16px}
+.block li{margin-bottom:3px}
+.block .kv{display:flex;gap:8px;font-size:13px;margin-bottom:4px}
+.block .kv b{color:var(--dim);font-weight:400;flex-shrink:0;width:64px}
+.spell{color:var(--green);font-weight:600}
+
+@media (prefers-color-scheme:light){}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>王者<span>出装助手</span></h1>
+  <div class="sub">按对面阵容算克制装 · 离线可用</div>
+</header>
+
+<div class="wrap">
+
+  <section>
+    <div class="sec-h"><span class="n">1</span><b>对面选了谁</b><button class="mini" id="enemyPaste">批量粘贴</button><small id="enemyCount">0 / 5</small></div>
+    <div class="slots" id="enemySlots"></div>
+  </section>
+
+  <section>
+    <div class="sec-h"><span class="n">2</span><b>我方阵容</b><button class="mini" id="allyPaste">批量粘贴</button><small id="allyCount">0 / 5</small></div>
+    <div class="slots" id="allySlots"></div>
+  </section>
+
+  <section>
+    <div class="sec-h"><span class="n">3</span><b>你玩哪个</b><small id="meName">未选</small></div>
+    <div id="meRow" style="display:flex;flex-wrap:wrap;gap:7px"></div>
+    <div id="meHint" style="font-size:11px;color:var(--dim);margin-top:8px">先填我方阵容，再点你玩的那个英雄</div>
+  </section>
+
+</div>
+
+<div class="footer"><div class="inner">
+  <div style="display:flex;gap:8px;margin-bottom:8px">
+    <button class="btn2" id="savePresetBtn" style="flex:1;font-size:12px;padding:9px">保存这套阵容</button>
+    <button class="btn2" id="openPresetBtn" style="flex:1;font-size:12px;padding:9px">我的预设</button>
+  </div>
+  <button class="btn" id="goBtn" disabled>生成针对性出装</button>
+</div></div>
+
+<!-- 选英雄面板 -->
+<div class="sheet" id="sheet">
+  <div class="sheet-h">
+    <input id="search" placeholder="搜英雄名，如：伽罗 / 貂蝉" autocomplete="off" autocorrect="off" spellcheck="false">
+    <button class="close" id="sheetClose">关闭</button>
+  </div>
+  <div class="roles" id="roleBar"></div>
+  <div class="herobox"><div class="hgrid" id="hgrid"></div></div>
+</div>
+
+<!-- 批量粘贴面板 -->
+<div class="sheet" id="pasteSheet">
+  <div class="sheet-h">
+    <input id="pasteTitle" value="批量粘贴" readonly style="border:none;background:none;color:var(--txt);font-weight:600">
+    <button class="close" id="pasteClose">关闭</button>
+  </div>
+  <div style="padding:14px;flex:1;overflow:auto">
+    <textarea class="pastebox" id="pasteText" placeholder="把英雄名字粘进来，空格/逗号/换行都行，如：&#10;程咬金 白起 兰陵王 妲己 后羿&#10;&#10;也认简称：猴子、火舞、守约、阿离…"></textarea>
+    <div id="pastePreview" style="margin-top:10px;font-size:12px;color:var(--dim)"></div>
+  </div>
+  <div class="pastefoot">
+    <button class="btn2" id="pasteCancel" style="flex:1">取消</button>
+    <button class="btn2 pri" id="pasteOk" style="flex:2">识别并填入</button>
+  </div>
+</div>
+
+<!-- 预设面板 -->
+<div class="sheet" id="presetSheet">
+  <div class="sheet-h">
+    <input value="我的预设" readonly style="border:none;background:none;color:var(--txt);font-weight:600">
+    <button class="close" id="presetClose">关闭</button>
+  </div>
+  <div style="padding:14px;flex:1;overflow:auto"><div class="presetlist" id="presetList"></div></div>
+</div>
+
+<!-- 结果面板 -->
+<div class="result" id="result">
+  <div class="res-h">
+    <div class="t" id="resTitle">出装建议<small id="resSub"></small></div>
+    <button class="close" id="resClose">关闭</button>
+  </div>
+  <div class="res-body" id="resBody"></div>
+  <div class="res-foot">
+    <button class="btn2" id="copyBtn">复制出装</button>
+    <button class="btn2" id="againBtn">改阵容</button>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+(function(){
+  var W = window.WZRY;
+  var state = {
+    enemies: [], allies: [], mine: '', roleChoice: '',
+    target: null,      // 'enemy' | 'ally'
+    slotIndex: 0,
+    roleFilter: 'all'
+  };
+
+  var el = function(id){ return document.getElementById(id); };
+
+  /* ---------- 存读档 ---------- */
+  function save(){
+    try{ localStorage.setItem('wzry-build-v1', JSON.stringify({
+      enemies:state.enemies, allies:state.allies, mine:state.mine, roleChoice:state.roleChoice
+    })); }catch(e){}
+  }
+  function load(){
+    try{
+      var d = JSON.parse(localStorage.getItem('wzry-build-v1')||'null');
+      if(d && d.enemies){ state.enemies=d.enemies||[]; state.allies=d.allies||[]; state.mine=d.mine||''; state.roleChoice=d.roleChoice||''; }
+    }catch(e){}
+  }
+
+  /* ---------- 槽位 ---------- */
+  function renderSlots(){
+    ['enemy','ally'].forEach(function(kind){
+      var arr = kind==='enemy' ? state.enemies : state.allies;
+      var box = el(kind+'Slots');
+      var html='';
+      for(var i=0;i<5;i++){
+        var n = arr[i];
+        var cls = 'slot '+kind+(n?' filled':'');
+        if(kind==='ally' && n && n===state.mine) cls += ' me';
+        html += '<div class="'+cls+'" data-kind="'+kind+'" data-i="'+i+'">'
+             + (n ? (kind==='ally'&&n===state.mine?'<span class="star">★</span>':'') + n + '<span class="x">×</span>' : '+')
+             + '</div>';
+      }
+      box.innerHTML = html;
+    });
+    el('enemyCount').textContent = state.enemies.length + ' / 5';
+    el('allyCount').textContent = state.allies.length + ' / 5';
+    renderMe();
+    el('goBtn').disabled = !(state.enemies.length>=1);
+  }
+
+  function renderMe(){
+    var row = el('meRow');
+    if(!state.allies.length){
+      row.innerHTML = W.ROLE_ORDER.map(function(r){
+        return '<button class="btn2 '+(state.roleChoice===r?'pri':'')+'" data-rolepick="'+r+'" style="padding:9px 12px;font-size:12px">'+W.ROLES[r]+'</button>';
+      }).join('');
+      el('meName').textContent = state.roleChoice ? W.ROLES[state.roleChoice] : '未选';
+      var h0=document.getElementById('meHint');
+      if(h0){ h0.style.display=''; h0.textContent='没填我方阵容也行，先选你打哪个位置'; }
+      return;
+    }
+    row.innerHTML = state.allies.map(function(n){
+      return '<button class="btn2 '+(n===state.mine?'pri':'')+'" data-me="'+n+'" style="padding:9px 13px;font-size:13px">'+(n===state.mine?'★ ':'')+n+'</button>';
+    }).join('');
+    el('meName').textContent = state.mine || '未选';
+    var h=document.getElementById('meHint');
+    if(h){ h.style.display=''; h.textContent = state.mine ? '已选 '+state.mine+'，再点一次取消' : '点一个你玩的英雄'; }
+  }
+
+  /* ---------- 选英雄面板 ---------- */
+  function openSheet(kind, idx){
+    state.target = kind; state.slotIndex = idx;
+    state.roleFilter = 'all';
+    el('search').value = '';
+    renderRoles(); renderGrid();
+    el('sheet').classList.add('on');
+    el('search').focus();
+  }
+  function closeSheet(){ el('sheet').classList.remove('on'); }
+
+  function renderRoles(){
+    var list = [['all','全部']].concat(W.ROLE_ORDER.map(function(r){ return [r, W.ROLES[r].split(' / ')[0]]; }));
+    el('roleBar').innerHTML = list.map(function(x){
+      return '<button class="'+(state.roleFilter===x[0]?'on':'')+'" data-role="'+x[0]+'">'+x[1]+'</button>';
+    }).join('');
+  }
+
+  function renderGrid(){
+    var q = el('search').value.trim();
+    var arr = W.HEROES.filter(function(h){
+      if(state.roleFilter!=='all' && h.role!==state.roleFilter) return false;
+      if(q && h.name.indexOf(q)<0) return false;
+      return true;
+    });
+    // 拼音/别名搜索
+    if(q && !arr.length){
+      var canon = W.ALIAS[q];
+      if(canon && W.HERO_MAP[canon]) arr = [W.HERO_MAP[canon]];
+    }
+    var used = state.target==='enemy' ? state.enemies : state.allies;
+    el('hgrid').innerHTML = arr.map(function(h){
+      var isUsed = used.indexOf(h.name)>=0;
+      return '<button class="'+(isUsed?'used':'')+'" data-h="'+h.name+'">'+h.name
+           + '<span class="r">'+W.ROLES[h.role].split(' / ')[0]+'</span></button>';
+    }).join('') || '<div style="grid-column:1/-1;text-align:center;color:var(--dim);padding:30px 0;font-size:13px">没找到这个英雄<br><span style="font-size:11px">换个叫法试试，或用下方全部列表</span></div>';
+  }
+
+  function pickHero(name){
+    var arr = state.target==='enemy' ? state.enemies : state.allies;
+    var i = state.slotIndex;
+    // 若已存在于别的槽，先移除
+    var old = arr.indexOf(name);
+    if(old>=0) arr.splice(old,1);
+
+    while(arr.length < i) arr.push('');
+    arr[i] = name;
+    // 清理空槽
+    for(var k=arr.length-1;k>=0;k--){ if(!arr[k]) arr.splice(k,1); }
+
+    if(state.target==='enemy') state.enemies = arr.filter(Boolean).slice(0,5);
+    else {
+      state.allies = arr.filter(Boolean).slice(0,5);
+      if(state.mine && state.allies.indexOf(state.mine)<0) state.mine='';
+    }
+    save(); renderSlots(); closeSheet();
+  }
+
+  /* ---------- 结果 ---------- */
+  function showResult(){
+    var r = W.analyze({
+      enemies: state.enemies,
+      allies: state.allies,
+      mine: state.mine,
+      role: state.roleChoice || undefined
+    });
+    if(!r){ alert('至少选 1 个对面英雄'); return; }
+
+    var head = state.mine ? state.mine : (state.roleChoice ? W.ROLES[r.role].split(' / ')[0] + '参考' : '通用参考');
+    el('resTitle').innerHTML = head + '<small>'+W.ROLES[r.role]+(state.mine?'':' · 没选具体英雄，按分路通用装')+'</small>';
+
+    var h = '';
+    // 对阵
+    h += '<div class="vs">';
+    state.enemies.forEach(function(n){ h += '<span class="tag">敌 · '+n+'</span>'; });
+    h += '</div>';
+
+    // 六件装
+    h += '<div class="items">';
+    r.build.forEach(function(nm,i){
+      var ic = W.ITEM_ICON[nm] || nm.charAt(0);
+      var why = r.reasons[nm] || '';
+      h += '<div class="item"><span class="idx">'+(i+1)+'</span>'
+         + '<span class="ic">'+ic+'</span>'
+         + '<span class="txt"><span class="nm">'+nm+'</span>'
+         + (why?'<span class="why">'+why+'</span>':'')
+         + '</span></div>';
+    });
+    h += '</div>';
+
+    // 召唤师技能
+    h += '<div class="block"><h3>召唤师技能</h3><p class="spell">'+r.spell+'</p></div>';
+
+    // 克制要点
+    if(r.applied.length){
+      h += '<div class="block"><h3>为什么这么出</h3><ul>';
+      r.applied.forEach(function(x){ h += '<li><b>'+x.label+'</b>：'+x.why+'</li>'; });
+      h += '</ul></div>';
+    }
+    // 配合队友
+    if(r.allyApplied && r.allyApplied.length){
+      h += '<div class="block"><h3>配合我方阵容</h3><ul>';
+      r.allyApplied.forEach(function(x){ h += '<li><b>'+x.label+'</b>：'+x.why+'</li>'; });
+      h += '</ul></div>';
+    }
+    // 对局提示
+    if(r.tips && r.tips.length){
+      h += '<div class="block"><h3>对局要点</h3><ul>';
+      r.tips.forEach(function(t){ h += '<li>'+t+'</li>'; });
+      h += '</ul></div>';
+    }
+    // 对手威胁
+    h += '<div class="block"><h3>对面威胁标签</h3><ul>';
+    r.threats.forEach(function(t){
+      h += '<li>'+t.name+' — '+(t.tags.join('、')||'无特殊标签')+'</li>';
+    });
+    h += '</ul></div>';
+
+    el('resBody').innerHTML = h;
+    el('result').classList.add('on');
+    window.__lastResult = r;
+  }
+
+  function copyText(){
+    var r = window.__lastResult; if(!r) return;
+    var txt = r.buildText + '\n\n' + r.tips.map(function(t){return '· '+t;}).join('\n');
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ toast('已复制'); }, function(){ fallbackCopy(txt); });
+    } else fallbackCopy(txt);
+  }
+  function fallbackCopy(txt){
+    var ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast('已复制'); }catch(e){ toast('复制失败，请长按选择'); }
+    document.body.removeChild(ta);
+  }
+  function toast(msg){
+    var d=document.createElement('div');
+    d.textContent=msg;
+    d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);color:#fff;padding:12px 20px;border-radius:10px;font-size:14px;z-index:999;pointer-events:none';
+    document.body.appendChild(d);
+    setTimeout(function(){ d.style.transition='opacity .3s'; d.style.opacity='0'; setTimeout(function(){d.remove();},300); }, 1100);
+  }
+
+
+  /* ---------- 批量粘贴 ---------- */
+  var pasteKind = 'enemy';
+  function openPaste(kind){
+    pasteKind = kind;
+    el('pasteTitle').value = kind==='enemy' ? '批量粘贴 · 对面阵容' : '批量粘贴 · 我方阵容';
+    el('pasteText').value = '';
+    el('pastePreview').textContent = '';
+    el('pasteSheet').classList.add('on');
+    setTimeout(function(){ el('pasteText').focus(); }, 120);
+  }
+  function previewPaste(){
+    var txt = el('pasteText').value;
+    var got = W.parseHeroes(txt);
+    if(!got.length){ el('pastePreview').textContent = txt.trim() ? '没识别出英雄，检查下名字' : ''; return; }
+    el('pastePreview').innerHTML = '识别到 <b style="color:var(--gold)">'+got.length+'</b> 个：' + got.join('、');
+  }
+  function applyPaste(){
+    var got = W.parseHeroes(el('pasteText').value).slice(0,5);
+    if(!got.length){ toast('没识别出英雄'); return; }
+    if(pasteKind==='enemy') state.enemies = got;
+    else {
+      state.allies = got;
+      if(state.mine && got.indexOf(state.mine)<0) state.mine='';
+    }
+    save(); renderSlots();
+    el('pasteSheet').classList.remove('on');
+    toast('已填入 '+got.length+' 个');
+  }
+
+  /* ---------- 预设 ---------- */
+  var PRESET_KEY = 'wzry-presets-v1';
+  function getPresets(){
+    try{ return JSON.parse(localStorage.getItem(PRESET_KEY)||'[]'); }catch(e){ return []; }
+  }
+  function setPresets(arr){
+    try{ localStorage.setItem(PRESET_KEY, JSON.stringify(arr)); }catch(e){}
+  }
+  function savePreset(){
+    if(!state.enemies.length){ toast('先选对面阵容'); return; }
+    var def = state.enemies.join('/').slice(0,12);
+    var name = prompt('给这套阵容起个名（方便下次找）', def);
+    if(name===null) return;
+    name = (name||def).trim().slice(0,20) || def;
+    var arr = getPresets();
+    arr.unshift({ name:name, enemies:state.enemies.slice(), allies:state.allies.slice(), mine:state.mine, t:Date.now() });
+    setPresets(arr.slice(0,30));
+    toast('已保存');
+  }
+  function renderPresets(){
+    var arr = getPresets();
+    var box = el('presetList');
+    if(!arr.length){ box.innerHTML = '<div style="color:var(--dim);font-size:13px;text-align:center;padding:24px 0">还没有预设<br><span style="font-size:11px">选好阵容后点底部「保存这套阵容」</span></div>'; return; }
+    box.innerHTML = arr.map(function(p,i){
+      var sub = '敌：'+p.enemies.join('、');
+      if(p.allies && p.allies.length) sub += ' ｜ 我：' + (p.mine||'未选');
+      return '<div class="presetitem" data-p="'+i+'"><span class="pn"><b>'+p.name+'</b><span>'+sub+'</span></span>'
+           + '<button class="del" data-del="'+i+'">×</button></div>';
+    }).join('');
+  }
+  function loadPreset(i){
+    var p = getPresets()[i]; if(!p) return;
+    state.enemies = (p.enemies||[]).slice(0,5);
+    state.allies  = (p.allies||[]).slice(0,5);
+    state.mine    = p.mine||'';
+    save(); renderSlots();
+    el('presetSheet').classList.remove('on');
+    toast('已载入「'+p.name+'」');
+  }
+
+  /* ---------- 事件 ---------- */
+  el('enemySlots').addEventListener('click', function(e){
+    var s = e.target.closest('.slot'); if(!s) return;
+    var i = +s.dataset.i, kind=s.dataset.kind;
+    var arr = kind==='enemy'?state.enemies:state.allies;
+    if(arr[i] && e.target.classList.contains('x')){
+      arr.splice(i,1);
+      if(kind==='enemy') state.enemies=arr; else { state.allies=arr; if(state.mine && arr.indexOf(state.mine)<0) state.mine=''; }
+      save(); renderSlots(); return;
+    }
+    openSheet(kind, i);
+  });
+  el('allySlots').addEventListener('click', function(e){
+    var s = e.target.closest('.slot'); if(!s) return;
+    var i = +s.dataset.i, arr=state.allies;
+    if(arr[i] && e.target.classList.contains('x')){
+      arr.splice(i,1); state.allies=arr; if(state.mine && arr.indexOf(state.mine)<0) state.mine='';
+      save(); renderSlots(); return;
+    }
+    openSheet('ally', i);
+  });
+  el('meRow').addEventListener('click', function(e){
+    var rp=e.target.closest('[data-rolepick]');
+    if(rp){
+      state.roleChoice = (state.roleChoice===rp.dataset.rolepick) ? '' : rp.dataset.rolepick;
+      save(); renderSlots(); return;
+    }
+    var b=e.target.closest('[data-me]'); if(!b) return;
+    state.mine = (state.mine===b.dataset.me) ? '' : b.dataset.me;
+    save(); renderSlots();
+  });
+  el('sheetClose').addEventListener('click', closeSheet);
+  el('search').addEventListener('input', renderGrid);
+  el('roleBar').addEventListener('click', function(e){
+    var b=e.target.closest('[data-role]'); if(!b) return;
+    state.roleFilter=b.dataset.role; renderRoles(); renderGrid();
+  });
+  el('hgrid').addEventListener('click', function(e){
+    var b=e.target.closest('[data-h]'); if(!b) return;
+    pickHero(b.dataset.h);
+  });
+  el('goBtn').addEventListener('click', showResult);
+  el('resClose').addEventListener('click', function(){ el('result').classList.remove('on'); });
+  el('againBtn').addEventListener('click', function(){ el('result').classList.remove('on'); });
+  el('copyBtn').addEventListener('click', copyText);
+
+
+  el('enemyPaste').addEventListener('click', function(e){ e.stopPropagation(); openPaste('enemy'); });
+  el('allyPaste').addEventListener('click', function(e){ e.stopPropagation(); openPaste('ally'); });
+  el('pasteText').addEventListener('input', previewPaste);
+  el('pasteClose').addEventListener('click', function(){ el('pasteSheet').classList.remove('on'); });
+  el('pasteCancel').addEventListener('click', function(){ el('pasteSheet').classList.remove('on'); });
+  el('pasteOk').addEventListener('click', applyPaste);
+  el('savePresetBtn').addEventListener('click', savePreset);
+  el('openPresetBtn').addEventListener('click', function(){ renderPresets(); el('presetSheet').classList.add('on'); });
+  el('presetClose').addEventListener('click', function(){ el('presetSheet').classList.remove('on'); });
+  el('presetList').addEventListener('click', function(e){
+    var del = e.target.closest('[data-del]');
+    if(del){
+      e.stopPropagation();
+      var i = +del.dataset.del, arr = getPresets();
+      arr.splice(i,1); setPresets(arr); renderPresets(); return;
+    }
+    var it = e.target.closest('[data-p]');
+    if(it) loadPreset(+it.dataset.p);
+  });
+
+  /* ---------- 启动 ---------- */
+  load();
+  if(!state.allies.length && !state.enemies.length){
+    // 首次打开给个示例
+    state.enemies=[]; state.allies=[];
+  }
+  renderSlots();
+
+  // Service Worker（离线）
+  if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  }
+
+  // 支持 URL 参数：?e=伽罗,貂蝉&a=廉颇,赵云&me=伽罗
+  (function fromUrl(){
+    var p = new URLSearchParams(location.search);
+    var e = p.get('e'), a = p.get('a'), m = p.get('me');
+    if(e||a){
+      if(e) state.enemies = e.split(/[,，\s]+/).filter(Boolean).map(function(x){ return W.ALIAS[x]||x; }).filter(function(x){return !!W.HERO_MAP[x];}).slice(0,5);
+      if(a) state.allies  = a.split(/[,，\s]+/).filter(Boolean).map(function(x){ return W.ALIAS[x]||x; }).filter(function(x){return !!W.HERO_MAP[x];}).slice(0,5);
+      if(m) state.mine = W.ALIAS[m]||m;
+      save(); renderSlots(); showResult();
+    }
+  })();
+})();
+</script>
+</body>
+</html>
