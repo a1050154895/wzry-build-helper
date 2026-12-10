@@ -281,9 +281,177 @@
     };
   }
 
+
+  // ══════════════════════════════════════════════════════════════
+  //  反制：根据敌方已出装备算应对
+  // ══════════════════════════════════════════════════════════════
+  var ITEM_DATA = (function () {
+    if (typeof WZRY_ITEMS !== 'undefined' && WZRY_ITEMS) return WZRY_ITEMS.RAW;
+    try { if (typeof require === 'function') return require('./items.js').RAW; } catch (e) {}
+    return [];
+  })();
+  var ITEM_MAP = {};
+  ITEM_DATA.forEach(function (x) { ITEM_MAP[x.name] = x; });
+
+  var PHYS_DEF_ITEMS = ['不祥征兆','反伤刺甲','冰霜冲击','极寒风暴','霸者重装','红莲斗篷','暴烈之甲','冰痕之握','复活甲','贤者的庇护','永夜守护','怒龙剑盾','旭日初光'];
+  var MAG_DEF_ITEMS  = ['魔女斗篷','永夜守护','不死鸟之眼','破魔刀','贤者的庇护','怒龙剑盾','抗魔披风'];
+  var LIFESTEAL_ITEMS= ['泣血之刃','末世','噬神之书','制裁之刃','血族之书','血魂刃','炽热支配'];
+  var ATKSPD_ITEMS   = ['影刃','闪电匕首','急速战靴','末世','逐日之弓','破晓','仁者破晓','寒霜袭侵','迅疾·日渊','幽影袖箭'];
+  var CRIT_ITEMS     = ['无尽战刃','宗师之力','影刃','逐日之弓','穿云弓','破晓','仁者破晓','幽影袖箭'];
+
+  function sumStats(itemNames) {
+    var t = { atk:0, ap:0, pd:0, md:0, hp:0, as:0, crit:0, ls:0, sv:0, cdr:0, ms:0 };
+    (itemNames || []).forEach(function (n) {
+      var it = ITEM_MAP[n]; if (!it || !it.stats) return;
+      for (var k in t) if (it.stats[k]) t[k] += it.stats[k];
+    });
+    return t;
+  }
+
+  function isMagicHero(hero, role) {
+    if (hero) return hero.dmg === 'm' || hero.dmg === 'x';
+    return role === 'mage' || role === 'sup';
+  }
+
+  /**
+   * enemyBuilds: [{ hero:'伽罗', items:['无尽战刃', ...] }, ...]
+   * 返回 { agg, notes:[{item, why, tag}], proj }
+   */
+  function counterEnemy(enemyBuilds, role, hero) {
+    enemyBuilds = (enemyBuilds || []).filter(function (e) { return e && e.items && e.items.length; });
+    if (!enemyBuilds.length) return null;
+
+    var agg = { atk:0, ap:0, pd:0, md:0, hp:0, as:0, crit:0, ls:0, sv:0, cdr:0, ms:0 };
+    var allNames = [];
+    enemyBuilds.forEach(function (e) {
+      var t = sumStats(e.items);
+      for (var k in agg) agg[k] += t[k];
+      allNames = allNames.concat(e.items);
+    });
+
+    var magicSelf = isMagicHero(hero, role);
+    var physSelf  = !magicSelf;
+
+    function has(names) {
+      for (var i = 0; i < names.length; i++) if (allNames.indexOf(names[i]) >= 0) return names[i];
+      return null;
+    }
+    function countOf(names) {
+      var n = 0;
+      names.forEach(function (x) { if (allNames.indexOf(x) >= 0) n++; });
+      return n;
+    }
+
+    var notes = [];
+    function add(item, why, tag, w) { notes.push({ item:item, why:why, tag:tag||'', w:w||50 }); }
+
+    // ---- 1. 敌方整体堆物防 → 你要穿透 ----
+    var pdCount = 0;
+    enemyBuilds.forEach(function (e) {
+      var t = sumStats(e.items);
+      if (t.pd >= 250) pdCount++;
+    });
+    if (pdCount >= 2 && physSelf) {
+      add(role === 'adc' ? '仁者破晓' : '碎星锤', '对面 ' + pdCount + ' 人堆了物防（' + Math.round(agg.pd) + ' 点合计），固定穿透不够用', '破甲', 95);
+    }
+
+    // ---- 2. 敌方整体堆法防 → 你要法穿 ----
+    var mdCount = 0;
+    enemyBuilds.forEach(function (e) {
+      var t = sumStats(e.items);
+      if (t.md >= 250) mdCount++;
+    });
+    if (mdCount >= 2 && magicSelf) {
+      add('虚无法杖', '对面 ' + mdCount + ' 人出了法防装（' + Math.round(agg.md) + ' 点合计），法穿必须提前', '法穿', 95);
+    } else if (mdCount >= 1 && magicSelf) {
+      add('日暮之流', '对面已有法防装，先补一件法穿过渡', '法穿', 78);
+    }
+
+    // ---- 3. 敌方物理输出猛 → 你堆物防 ----
+    var physThreat = 0;
+    enemyBuilds.forEach(function (e) {
+      var h = HERO_MAP[e.hero];
+      var t = sumStats(e.items);
+      if (h && h.dmg === 'p' && t.atk >= 200) physThreat++;
+      else if (t.crit >= 30) physThreat++;
+    });
+    if (physThreat >= 2) {
+      add('不祥征兆', '对面 ' + physThreat + ' 个物理核心已成型，物防 + 减攻速一件顶两件', '物防', 92);
+    } else if (physThreat === 1) {
+      add('反伤刺甲', '对面物理核心起来了，反伤能让他的输出回敬自己', '物防', 80);
+    }
+
+    // ---- 4. 敌方法术输出猛 → 你堆魔抗 ----
+    var apThreat = 0;
+    enemyBuilds.forEach(function (e) {
+      var h = HERO_MAP[e.hero];
+      var t = sumStats(e.items);
+      if (h && (h.dmg === 'm' || h.dmg === 'x') && t.ap >= 300) apThreat++;
+    });
+    if (apThreat >= 2) {
+      add('魔女斗篷', '对面 ' + apThreat + ' 个法系输出成型，一件魔女能吃掉约三成法伤', '魔抗', 92);
+    } else if (apThreat === 1) {
+      add('永夜守护', '对面法术核心已成型，永夜兼具魔抗和回复', '魔抗', 80);
+    }
+
+    // ---- 5. 敌方吸血 → 你出重伤 ----
+    if (agg.ls >= 20 || agg.sv >= 20 || has(LIFESTEAL_ITEMS)) {
+      add(magicSelf ? '梦魇之牙' : '制裁之刃',
+          '对面吸血合计 ' + Math.round(agg.ls + agg.sv) + '%，不压制回血你打不动',
+          '重伤', 90);
+    }
+
+    // ---- 6. 敌方攻速流 → 减攻速 ----
+    if (countOf(ATKSPD_ITEMS) >= 2 || agg.as >= 60) {
+      add('不祥征兆', '对面攻速装 ' + countOf(ATKSPD_ITEMS) + ' 件（合计 ' + Math.round(agg.as) + '% 攻速），减攻速直接砍他的输出来', '减速', 86);
+    }
+
+    // ---- 7. 特定装备的直接克制 ----
+    if (has(['反伤刺甲'])) {
+      add(physSelf ? '纯净苍穹' : '辉月',
+          '对面出了反伤刺甲：你是普攻型，越打自己越疼——纯净苍穹的免伤能挡掉反噬',
+          '针对反伤', 84);
+    }
+    if (has(['贤者的庇护','名刀·司命','血魔之怒'])) {
+      add(role === 'adc' || role === 'ass' ? '破军' : '碎星锤',
+          '对面有复活甲/名刀/血魔这套保命链，你的斩杀线要再高一点，不然总是差一口气',
+          '斩杀线', 72);
+    }
+    if (has(['霸者重装'])) {
+      add(role === 'adc' ? '仁者破晓' : (magicSelf ? '虚无法杖' : '碎星锤'),
+          '对面霸者重装血量堆得很厚，百分比穿透才打得动',
+          '破坦', 76);
+    }
+    if (has(['魔女斗篷','永夜守护']) && magicSelf) {
+      add('虚无法杖', '对面已经出魔女/永夜，你的法伤会被砍掉一大块，法穿要跟上', '法穿', 82);
+    }
+    if (has(['极寒风暴','不祥征兆']) && (role === 'adc')) {
+      add('逐日之弓', '对面双减攻速，射手别硬拼平A，逐日拉开距离打', '走位', 70);
+    }
+
+    // 去重（同名装备保留权重最高的理由）
+    var seen = {}, uniq = [];
+    notes.sort(function (a, b) { return b.w - a.w; });
+    notes.forEach(function (n) { if (!seen[n.item]) { seen[n.item] = 1; uniq.push(n); } });
+
+    // 预测：对面平均坦度
+    var perEnemyHp = agg.hp / enemyBuilds.length;
+    var proj = {
+      enHpAvg: Math.round(perEnemyHp),
+      enPd: Math.round(agg.pd),
+      enMd: Math.round(agg.md),
+      enAtk: Math.round(agg.atk),
+      enAp: Math.round(agg.ap),
+      count: enemyBuilds.length
+    };
+
+    return { agg:agg, proj:proj, notes:uniq.slice(0, 6) };
+  }
+
   return {
     HEROES:HEROES, HERO_MAP:HERO_MAP, ROLES:ROLES, ROLE_ORDER:ROLE_ORDER,
     TAGCN:TAGCN, ITEM_ICON:ITEM_ICON, ALIAS:ALIAS,
-    parseHeroes:parseHeroes, analyze:analyze
+    parseHeroes:parseHeroes, analyze:analyze,
+    ITEM_DATA:ITEM_DATA, ITEM_MAP:ITEM_MAP, sumStats:sumStats, counterEnemy:counterEnemy
   };
 });
